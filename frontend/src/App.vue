@@ -913,8 +913,9 @@
               <!-- 播放队列总进度条 -->
               <div v-if="thQueueTotal > 0" class="progress-bar-wrapper">
                 <div class="progress-label">
-                  播放队列总进度 | 已完成 {{ thQueueCompleted }} / {{ thQueueTotal }} 个视频
+                  播放队列总进度 | 已播完 {{ thQueueCompleted }} / {{ thQueueTotal }} 个视频
                 </div>
+                <p v-if="thQueueCompleted > 0" class="progress-label">课程目录核对：已完成 {{ thPlatformCounts.confirmed }} / 未完成 {{ thPlatformCounts.incomplete }} / 未核实 {{ thPlatformCounts.unknown }}</p>
                 <el-progress
                   :percentage="
                     Math.min(100, Number(((thQueueCompleted / thQueueTotal) * 100).toFixed(1)))
@@ -1252,6 +1253,7 @@ const thScanCurrent = ref(0)
 const thScanTotal = ref(0)
 const thQueueCompleted = ref(0)
 const thQueueTotal = ref(0)
+const thPlatformCounts = ref({ confirmed: 0, incomplete: 0, unknown: 0 })
 const thLogs = ref<LogEntry[]>([])
 
 const thPhaseDisplay = computed(() => TH_PHASE_LABELS[thPhase.value] || thPhase.value || '就绪')
@@ -1594,6 +1596,7 @@ const startTreehouse = async () => {
     thScanTotal.value = 0
     thQueueCompleted.value = 0
     thQueueTotal.value = 0
+    thPlatformCounts.value = { confirmed: 0, incomplete: 0, unknown: 0 }
     thCurrentCourse.value = ''
     thCurrentVideo.value = ''
     thPhase.value = 'starting'
@@ -1722,6 +1725,11 @@ const pollUpdates = async () => {
         } else if (event.kind === 'queue') {
           thQueueCompleted.value = Number(data.completed) || 0
           thQueueTotal.value = Number(data.total) || 0
+          thPlatformCounts.value = {
+            confirmed: Number(data.platform_counts?.confirmed) || 0,
+            incomplete: Number(data.platform_counts?.incomplete) || 0,
+            unknown: Number(data.platform_counts?.unknown) || 0,
+          }
           thProgress.value = 0
         } else if (event.kind === 'progress') {
           thProgress.value = Math.max(0, Math.min(100, Number((Number(data.percent) || 0).toFixed(1))))

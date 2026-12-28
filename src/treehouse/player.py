@@ -71,10 +71,10 @@ class PlaybackTracker:
         if snapshot.ended and snapshot.started:
             return True
         if now - self.started_at >= self.total_timeout:
-            raise PlaybackError("视频未在限定时间内自然结束。")
+            raise PlaybackError("视频未在限定时间内自然结束，本次已停止。请回课程目录核对已记录的进度。")
         if now - self.last_advance >= self.stall_timeout:
             detail = "视频处于暂停状态。" if snapshot.paused else "播放进度长时间没有前进。"
-            raise PlaybackError(detail + "请检查播放器状态和网络。")
+            raise PlaybackError(detail + "本次已停止，请检查播放器和网络，并到课程目录核对进度。")
         return False
 
 

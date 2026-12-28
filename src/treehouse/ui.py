@@ -231,7 +231,11 @@ class CourseVideoApp(MaterialView, tk.Tk):
                 self._render_draft()
                 self._catalog_changed()
             elif event.kind == "queue":
-                self.queue_var.set(f"队列 · 已完成 {data['completed']} / {data['total']}")
+                counts = data.get("platform_counts", {})
+                self.queue_var.set(f"队列 · 已播完 {data['completed']} / {data['total']}"
+                                   f" · 目录已完成 {counts.get('confirmed', 0)}"
+                                   f" / 未完成 {counts.get('incomplete', 0)}"
+                                   f" / 未核实 {counts.get('unknown', 0)}")
                 if self._queue_current != data["current"]:
                     self._queue_current = data["current"]
                     self.progress.configure(value=0)

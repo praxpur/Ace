@@ -6,7 +6,7 @@ Ace（分刷酱）在一个桌面窗口提供超星学习通和智慧树课程�
 
 源码运行需要 Windows、Python 3.13+、Node.js 和 Playwright Chromium。普通使用者可从 GitHub Releases 下载已打包的 Windows 便携版。
 
-Windows 发布版：[Ace 0.2.0](https://github.com/praxpur/Ace/releases/latest)。首次运行时配置会在应用目录中新建；登录信息与 cookies 仅保存在本机，请勿分享个人配置文件。
+Windows 发布版：[Ace 0.3.0](https://github.com/praxpur/Ace/releases/latest)。首次运行时配置会在应用目录中新建；登录信息与 cookies 仅保存在本机，请勿分享个人配置文件。
 
 ```powershell
 python -m pip install -r requirements.txt
@@ -19,6 +19,8 @@ python gui_main.py
 ```
 
 左侧顶部的平台切换器可在“超星学习通”与“智慧树”之间切换，两个平台共用统一的“账号与配置、课程与目录、运行面板”三级导航、Element Plus 表格与控制台终端。智慧树首次登录需要可见浏览器；选择课程后先扫描全部课程，随后勾选视频（支持“选未完成”），点击“开始刷课”才建立播放队列。已完成视频不会自动勾选。
+
+智慧树目录诊断可以区分新版及旧版共享课、翻转课和融合课的可见目录。诊断能识别目录，不等于该课型支持自动播放。运行面板分别统计本地播放结束与平台目录显示的完成状态：目录无法核实的条目不会计为平台已完成。详见 [v0.3.0 更新说明](docs/releases/v0.3.0.md)。
 
 超星与智慧树的界面配置统一保存在 `gui_config.json`，智慧树登录态默认保存在 `.state/auth.json`。这些文件被 Git 忽略，请勿分享。
 
@@ -35,3 +37,5 @@ Windows 下关闭或最小化窗口会隐藏到系统托盘，后台任务继续
 ## 来源和许可
 
 超星部分基于本地 `chaoxing-gui` 项目，包含其上游 [Samueli924/chaoxing](https://github.com/Samueli924/chaoxing) 的代码，按本仓库 `LICENSE`（GPL-3.0）发布，原说明见 [docs/chaoxing-original-readme.md](docs/chaoxing-original-readme.md)。智慧树 `src/treehouse` 来自本地 Treehouse-Course 项目，原 MIT 许可见 `TREEHOUSE-LICENSE`。合并项目整体按 GPL-3.0 发布，并保留智慧树部分的 MIT 许可声明。
+
+智慧树目录兼容及状态核对的设计参考了 [Autovisor](https://github.com/CXRunfree/Autovisor)（MIT），在 Ace 现有架构中独立实现。

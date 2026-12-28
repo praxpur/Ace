@@ -165,19 +165,43 @@ class Workflow:
             self.close_extra_pages(context, origin)
         return self.review_queue(groups)
 
+    def catalog_status_after_play(self, catalog, job):
+        """Read the original catalog in place. Do not click, reload or use the scan-time flag."""
+        if catalog is None or not job.signature:
+            return None
+        try:
+            if (catalog.page.is_closed() or catalog.page.url != job.resource_url
+                    or catalog.scope.url != catalog.url):
+                return None
+            read_rows = (self.adapter.shared_resource_records
+                         if self.adapter.is_shared_course(catalog.url)
+                         else self.adapter.resource_records)
+            rows = read_rows(catalog.scope)
+            record = self.match_record(rows, job.video, job.signature)
+            return record.completed
+        except UserCancelled:
+            raise
+        except Exception:
+            # Detached frame, missing/ambiguous row or transient DOM read error.
+            # No inference about the user's actual credit is possible.
+            return None
+
     def play_queue(self, context, origin, jobs):
         if not jobs:
             raise CatalogUnavailable("所选课程没有可播放的视频资源。")
         self.emit("log", message=f"播放队列已建立，共 {len(jobs)} 个视频，将依次正常播放。")
+        counts = {"confirmed": 0, "incomplete": 0, "unknown": 0}
         for index, job in enumerate(jobs):
             self.token.check()
             if job.course:
                 self.emit("selected", category="课程", choice=asdict(job.course))
             self.emit("selected", category="视频", choice=asdict(job.video))
-            self.emit("queue", completed=index, total=len(jobs), current=index + 1)
+            self.emit("queue", completed=index, total=len(jobs), current=index + 1,
+                      platform_counts=counts.copy())
             self.phase(Phase.LOADING_VIDEO, f"正在加载视频 {index + 1}/{len(jobs)}：{job.video.label}")
             probe = self.open_url(context, origin, job.resource_url,
                                   {PageKind.VIDEO} if job.direct else {PageKind.RESOURCES, PageKind.EMPTY})
+            catalog = None if job.direct else probe
             if not job.direct:
                 record = self.match_record(probe.records, job.video, job.signature)
                 probe = self.adapter.follow_click(
@@ -193,11 +217,20 @@ class Workflow:
                 lambda message: self.emit("log", message=message),
                 self.adapter.dismiss_quiz_popup,
             ).play(probe.page, locator)
-            self.emit("log", message=f"已自然播放结束 {index + 1}/{len(jobs)}：{job.video.label}")
-            self.emit("queue", completed=index + 1, total=len(jobs), current=index + 1)
+            status = self.catalog_status_after_play(catalog, job)
+            key, note = (("confirmed", "目录显示已完成") if status is True else
+                         ("incomplete", "目录仍显示未完成") if status is False else
+                         ("unknown", "未能核实目录状态"))
+            counts[key] += 1
+            self.emit("log", message=f"已自然播放结束 {index + 1}/{len(jobs)}：{job.video.label}；{note}。")
+            self.emit("queue", completed=index + 1, total=len(jobs), current=index + 1,
+                      platform_status=key, platform_counts=counts.copy())
             self.close_extra_pages(context, origin)
-        self.phase(Phase.COMPLETE, f"队列完成：{len(jobs)} 个视频均已自然播放结束。")
-        return self.finish("complete", f"队列完成：{len(jobs)} 个视频均已自然播放结束。")
+        message = (f"队列播放结束：{len(jobs)} 个视频均已自然播放结束。"
+                   f"课程目录显示已完成 {counts['confirmed']} 个、未完成 {counts['incomplete']} 个；"
+                   f"{counts['unknown']} 个状态未核实。")
+        self.phase(Phase.COMPLETE, message)
+        return self.finish("complete", message)
 
     def finish(self, status, message):
         outcome = Outcome(status, message, str(self.diagnostics.path))

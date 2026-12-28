@@ -49,7 +49,8 @@
           <div class="monitor-top"><strong>{{ phase }}</strong><el-button :disabled="!running" @click="stop">停止任务</el-button></div>
           <p>{{ message }}</p>
           <el-progress :percentage="progress" :status="progress === 100 ? 'success' : undefined" />
-          <p v-if="queueTotal">队列 {{ queueCompleted }} / {{ queueTotal }}</p>
+          <p v-if="queueTotal">队列已播完 {{ queueCompleted }} / {{ queueTotal }}</p>
+          <p v-if="queueCompleted">课程目录核对：已完成 {{ platformCounts.confirmed }} / 未完成 {{ platformCounts.incomplete }} / 未核实 {{ platformCounts.unknown }}</p>
         </el-card>
         <el-card shadow="never" class="log-card"><template #header>运行日志</template><div class="logs"><div v-for="(line, index) in logs" :key="index">{{ line }}</div></div></el-card>
       </el-tab-pane>
@@ -84,6 +85,7 @@ const message = ref('连接账号后，按步骤选择课程与视频。')
 const progress = ref(0)
 const queueCompleted = ref(0)
 const queueTotal = ref(0)
+const platformCounts = ref({ confirmed: 0, incomplete: 0, unknown: 0 })
 const logs = ref<string[]>([])
 const visibleChoices = computed(() => {
   let items = request.value?.choices || []
@@ -104,6 +106,7 @@ const start = async () => {
     if (!result.success) throw new Error(result.msg)
     running.value = true; request.value = null; groups.value = []; selected.value = []; logs.value = []
     phase.value = '正在连接'; message.value = '浏览器启动后，请在浏览器中完成登录。'; progress.value = 0
+    queueCompleted.value = 0; queueTotal.value = 0; platformCounts.value = { confirmed: 0, incomplete: 0, unknown: 0 }
     tab.value = 'monitor'
   } catch (error) { ElMessage.error(String(error)) } finally { starting.value = false }
 }
@@ -130,7 +133,10 @@ const poll = async () => {
       }
       if (event.kind === 'catalog_ready') { groups.value = data.groups || []; activeCourse.value = groups.value[0]?.key || '' }
       if (event.kind === 'progress') progress.value = Math.max(0, Math.min(100, Number(data.percent) || 0))
-      if (event.kind === 'queue') { queueCompleted.value = data.completed; queueTotal.value = data.total }
+      if (event.kind === 'queue') {
+        queueCompleted.value = Number(data.completed) || 0; queueTotal.value = Number(data.total) || 0
+        platformCounts.value = { confirmed: Number(data.platform_counts?.confirmed) || 0, incomplete: Number(data.platform_counts?.incomplete) || 0, unknown: Number(data.platform_counts?.unknown) || 0 }
+      }
       if (event.kind === 'finished') { running.value = false; phase.value = data.status; message.value = data.message; tab.value = 'monitor' }
     }
   } catch { /* desktop bridge may still be initializing */ }

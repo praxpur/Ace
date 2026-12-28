@@ -23,6 +23,7 @@ class SiteProfile:
     video_path: str = "/aidedteaching/sourceLearning/sourceLearning"
     shared_host: str = "studyvideoh5.zhihuishu.com"
     shared_path: str = "/stuStudy"
+    fusion_host: str = "fusioncourseh5.zhihuishu.com"
 
 
 @dataclass
@@ -43,12 +44,17 @@ class PageProbe:
     records: list[CatalogRecord] = field(default_factory=list)
     visible_inputs: int = 0
     login_marker: bool = False
+    # Descriptive only: recognizing a sidebar never unlocks navigation or playback.
+    catalog_layout: str = ""
+    catalog_rows: int = 0
 
     def serializable(self) -> dict:
         return {
             "url": safe_url(self.url), "title": self.title, "kind": self.kind.value,
             "items": len(self.records), "visible_inputs": self.visible_inputs,
             "login_marker": self.login_marker,
+            **({"catalog_layout": self.catalog_layout, "catalog_rows": self.catalog_rows}
+               if self.catalog_layout else {}),
         }
 
 
@@ -136,13 +142,45 @@ class ZhihuishuAdapter:
         return (parsed.hostname == self.profile.shared_host
                 and parsed.path.rstrip('/') == self.profile.shared_path)
 
+    def identify_catalog(self, scope, url: str) -> tuple[str, int]:
+        """Classify visible, titled catalog rows. Never return clickable locators."""
+        host = urlsplit(url).hostname
+        if self.is_shared_course(url):
+            layouts = (
+                ("shared-modern", ".child-info.hasvideo", ".child-name"),
+                ("shared-legacy", ".clearfix.video, .chapterScrollbar li.video",
+                 ".catalogue_title, [id='lessonOrder']"),
+            )
+        elif host == self.profile.fusion_host:
+            layouts = (("fusion", ".chapter-item", ".item-name"),)
+        elif host == self.profile.video_host:
+            layouts = (("flipped", ".file-item", "span[title]"),)
+        else:
+            return "", 0
+        for layout, rows, titles in layouts:
+            # Use one DOM snapshot per layout. A nested chapter's title belongs
+            # to its own row, not to a surrounding group.
+            count = scope.locator(rows).evaluate_all("""(rows, [rowSelector, titleSelector]) => {
+                const visible = el => el.getClientRects().length > 0 &&
+                    !['hidden', 'collapse'].includes(getComputedStyle(el).visibility);
+                return rows.filter(row => visible(row) &&
+                    [...row.querySelectorAll(titleSelector)].some(el =>
+                        el.closest(rowSelector) === row && visible(el) &&
+                        (el.innerText.trim() || (el.getAttribute('title') || '').trim())
+                    )).length;
+            }""", [rows, titles])
+            if count:
+                return layout, count
+        return "", 0
+
     def shared_resource_records(self, scope) -> list[CatalogRecord]:
         records = []
         for index, row in enumerate(self._visible(scope.locator('.chapterScrollbar li.video'))):
-            title = row.locator('.catalogue_title').inner_text()
-            order = normalize_text(row.locator('.cataloguediv-l').inner_text())
-            duration = normalize_text(row.locator('.time').inner_text())
-            title = normalize_text(title)
+            # Optional fields can be missing while some lessons have no duration.
+            # A missing title skips this row rather than timing out the entire catalog.
+            order, title, duration = map(normalize_text, row.evaluate("""e =>
+                ['.cataloguediv-l', '.catalogue_title', '.time'].map(s =>
+                    e.querySelector(s)?.innerText || '')"""))
             if title:
                 label = normalize_text(f'{order} {title}')
                 completed = row.evaluate("""e => {
@@ -160,7 +198,7 @@ class ZhihuishuAdapter:
                     return e.querySelector('.time_ico_half') ? false : null;
                 }""")
                 records.append(CatalogRecord(
-                    Choice(f'shared-video:{index}', label, f'共享课 · {duration}'),
+                    Choice(f'shared-video:{index}', label, f'共享课 · {duration}' if duration else '共享课'),
                     row, catalog_signature(row), completed))
         return records
 
@@ -231,6 +269,7 @@ class ZhihuishuAdapter:
             probe.kind = PageKind.LOGIN
             return probe
 
+        probe.catalog_layout, probe.catalog_rows = self.identify_catalog(scope, url)
         host, path = main.hostname, main.path.rstrip("/")
         is_center = host == self.profile.center_host and path == self.profile.center_path
         is_resources = host == self.profile.resource_host and path == self.profile.resource_path
