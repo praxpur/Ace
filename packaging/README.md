@@ -32,11 +32,11 @@ npm run build
 cd ..
 pyinstaller --noconfirm --clean Fenshuajiang.spec
 # 需要安装 Inno Setup 6；传入与 pyproject.toml 一致的版本号
-iscc /DAppVersion=0.3.2 packaging/AceInstaller.iss
+iscc /DAppVersion=0.3.3 packaging/AceInstaller.iss
 ```
 
 `Fenshuajiang.spec` 使用相对路径引用本目录的 `assets/app.ico` 和 `version_info.txt`，因此打包命令需在项目根目录执行。
 
-公开发布包不包含 `gui_config.json`、`cookies.txt`、`.state/` 或运行日志。通过 `v*` 标签触发 GitHub Actions 时，CI 会构建前端、运行 Python 检查、生成 `dist/Ace-<版本>-windows-x64-setup.exe` 及其 SHA-256 校验文件，并在独立临时目录验证安装和卸载。安装默认限当前用户，保留运行期间创建的配置和登录状态。
+公开发布包不包含 `gui_config.json`、`cookies.txt`、`.state/` 或运行日志。通过 `v*` 标签触发 GitHub Actions 时，CI 会构建前端、运行 Python 检查、生成 `dist/Ace-<版本>-windows-x64-setup.exe` 及其 SHA-256 校验文件，并在独立临时目录验证安装和卸载。安装默认限当前用户，保留运行期间创建的配置和登录状态。包内仅保留 Playwright 控制程序，不包含 Chromium；运行时使用本机 Edge 或 Chrome。
 
 公开版本以 `pyproject.toml` 的版本号为准，同步关于窗口、使用说明及 EXE 版本信息。每次新发版在 `docs/releases/v<版本>.md` 记录面向用户的改动；标签必须与包版本一致。

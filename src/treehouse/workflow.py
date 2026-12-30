@@ -3,6 +3,7 @@ from dataclasses import asdict, dataclass
 from .adapter import CatalogRecord, ZhihuishuAdapter
 from .cancellation import CancellationToken
 from .config import Settings
+from .browser_runtime import launch_browser
 from .diagnostics import Diagnostics
 from .login_relay import RELAY
 from .errors import CatalogUnavailable, DependencyError, NavigationError, PlayerError, UserCancelled
@@ -258,21 +259,13 @@ class Workflow:
             with sync_playwright() as playwright:
                 try:
                     self.token.check()
-                    launch_options = dict(headless=self.settings.headless,
-                                          executable_path=self.settings.executable(),
-                                          timeout=self.settings.page_timeout * 1000)
-                    if self.settings.connection_mode == 'direct':
-                        launch_options['args'] = ['--no-proxy-server']
-                        self.emit('log', message='本次浏览器使用直连，不使用系统代理。')
-                    browser = playwright.chromium.launch(**launch_options)
-                    context_options = dict(
+                    browser = launch_browser(
+                        playwright.chromium, self.settings,
+                        log=lambda message: self.emit("log", message=message),
+                        check=self.token.check,
+                    )
+                    context = browser.new_context(
                         storage_state=str(self.settings.state_path) if self.settings.state_path else None)
-                    if self.settings.embedded_login:
-                        # Headless Chromium advertises HeadlessChrome; present the normal UA.
-                        context_options['user_agent'] = (
-                            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-                            f'(KHTML, like Gecko) Chrome/{browser.version} Safari/537.36')
-                    context = browser.new_context(**context_options)
                     context.set_default_timeout(self.settings.page_timeout * 1000)
                     context.set_default_navigation_timeout(self.settings.page_timeout * 1000)
                     page = context.new_page()
@@ -310,8 +303,8 @@ class Workflow:
             message = str(error) if isinstance(error, PlayerError) else (
                 network_error_message(error) or "浏览器流程发生异常，请查看运行日志和诊断文件。"
             )
-            if "Executable doesn't exist" in str(error):
-                message = "缺少 Chromium。请执行 python -m playwright install chromium。"
+            if not isinstance(error, PlayerError) and "Executable doesn't exist" in str(error):
+                message = "找不到指定浏览器。Windows 可安装 Edge 或 Chrome；源码运行可执行 python -m playwright install chromium。"
             elif "has been closed" in str(error):
                 message = "浏览器窗口已被关闭。"
             self.phase(Phase.ERROR, message)

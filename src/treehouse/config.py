@@ -86,7 +86,7 @@ class Settings:
                     or os.getenv("TREE_BROWSER_EXECUTABLE"))
         if explicit:
             return str(explicit)
-        # Optional project-local test runtime; normal installs use Playwright's own runtime.
+        # Optional project-local developer runtime; otherwise choose an installed browser.
         matches = sorted((PROJECT_ROOT / ".runtime" / "browsers").glob(
             "chromium-*/chrome-win64/chrome.exe"
         ))

@@ -36,6 +36,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
+[InstallDelete]
+; Remove only the app-private browser distribution from the preceding release.
+Type: filesandordirs; Name: "{app}\_internal\browsers"
+
 [Files]
 ; Only compiled application files. User-created configuration is never installed or removed.
 Source: "..\dist\分刷酱\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "gui_config.json,cookies.txt,.state\*,.runtime\*,artifacts\*,*.log"

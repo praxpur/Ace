@@ -60,3 +60,13 @@ class ReleaseConsistencyTests(unittest.TestCase):
         self.assertIn("skipifsilent", script)
         self.assertNotIn("[UninstallDelete]", script)
         self.assertIn('WorkingDir: "{app}"', script)
+
+    def test_slim_installer_uses_system_browser(self):
+        workflow = (ROOT / ".github/workflows/fenshuajiang-ci.yml").read_text(encoding="utf-8")
+        release = workflow.split("  release:", 1)[1]
+        spec = (ROOT / "Fenshuajiang.spec").read_text(encoding="utf-8")
+        self.assertNotIn("playwright install chromium", release)
+        self.assertNotIn("PLAYWRIGHT_BROWSERS_PATH", spec)
+        self.assertIn("Unexpected browser binary in slim install", release)
+        self.assertIn("Verify installed Windows browser", workflow)
+        self.assertIn("Playwright driver is missing", release)

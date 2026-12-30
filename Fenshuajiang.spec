@@ -1,5 +1,4 @@
 # -*- mode: python ; coding: utf-8 -*-
-import os
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_all
 
@@ -12,14 +11,7 @@ for package in ('webview', 'pythonnet', 'cv2', 'playwright'):
     datas += data
     binaries += binary
     hiddenimports += hidden
-browser_root = Path(os.environ.get('PLAYWRIGHT_BROWSERS_PATH', ''))
-browsers = sorted(browser_root.glob('chromium-*/chrome-win64/chrome.exe'))
-if not browsers:
-    raise RuntimeError('Set PLAYWRIGHT_BROWSERS_PATH to an installed Playwright Chromium cache')
-browser = browsers[-1].parents[1]
-datas.append((str(browser), f'browsers/{browser.name}'))
-# Runtime Chromium contains no user profile or account state. Keep it separate
-# from build caches and from the application's per-user config directory.
+# Playwright driver is included, but browser executables are not bundled.
 
 a = Analysis(
     ['gui_main.py'],
@@ -29,7 +21,7 @@ a = Analysis(
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
-    runtime_hooks=['scripts/windows_runtime_hook.py'],
+    runtime_hooks=[],
     excludes=['unittest', 'pydoc', 'doctest'],
     noarchive=False,
     optimize=0,
