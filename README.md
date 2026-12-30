@@ -6,7 +6,7 @@ Ace（分刷酱）在一个桌面窗口提供超星学习通和智慧树课程�
 
 源码运行需要 Windows、Python 3.13+、Node.js 和 Playwright Chromium。普通使用者可从 GitHub Releases 下载已打包的 Windows 便携版。
 
-Windows 发布版：[Ace 0.3.0](https://github.com/praxpur/Ace/releases/latest)。首次运行时配置会在应用目录中新建；登录信息与 cookies 仅保存在本机，请勿分享个人配置文件。
+Windows 发布版：[Ace 0.3.1](https://github.com/praxpur/Ace/releases/latest)。首次运行时配置会在应用目录中新建；登录信息与 cookies 仅保存在本机，请勿分享个人配置文件。
 
 ```powershell
 python -m pip install -r requirements.txt
@@ -21,6 +21,8 @@ python gui_main.py
 左侧顶部的平台切换器可在“超星学习通”与“智慧树”之间切换，两个平台共用统一的“账号与配置、课程与目录、运行面板”三级导航、Element Plus 表格与控制台终端。智慧树首次登录需要可见浏览器；选择课程后先扫描全部课程，随后勾选视频（支持“选未完成”），点击“开始刷课”才建立播放队列。已完成视频不会自动勾选。
 
 智慧树目录诊断可以区分新版及旧版共享课、翻转课和融合课的可见目录。诊断能识别目录，不等于该课型支持自动播放。运行面板分别统计本地播放结束与平台目录显示的完成状态：目录无法核实的条目不会计为平台已完成。详见 [v0.3.0 更新说明](docs/releases/v0.3.0.md)。
+
+超星登录失败会在账号表单持续显示平台返回的错误信息（敏感字段脱敏）。检测到登录冷却时将禁止重复提交，并显示等待倒计时；自动重登失败后不再反复尝试。
 
 超星与智慧树的界面配置统一保存在 `gui_config.json`，智慧树登录态默认保存在 `.state/auth.json`。这些文件被 Git 忽略，请勿分享。
 

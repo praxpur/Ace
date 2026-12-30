@@ -184,6 +184,7 @@ def build_mapped_tiku_config(tiku_config, answer_enabled, check_llm):
 
 # Now import chaoxing internals
 from api.base import Chaoxing
+from api.privacy import redact
 from api.answer import Tiku
 from main import init_chaoxing, filter_courses, JobProcessor, ChapterTask
 from api.notification import Notification
@@ -194,6 +195,7 @@ class Api(TreehouseBridge):
         super().__init__()
         # Prefix all internal states with underscore '_' so pywebview won't serialize them!
         self._chaoxing = None
+        self._cx_login_lock = threading.Lock()
         self._config = {
             "appearance": {"theme": "system"},
             "common": {
@@ -327,7 +329,12 @@ class Api(TreehouseBridge):
             return {"success": False, "msg": str(e)}
 
     def save_config_and_login(self, config_str):
+        if not self._cx_login_lock.acquire(blocking=False):
+            return {"success": False, "msg": "正在登录，请等待当前请求结束。"}
         try:
+            if self._running_thread and self._running_thread.is_alive():
+                return {"success": False, "msg": "当前已有任务正在运行，请先停止。"}
+            self._chaoxing = None
             new_config = json.loads(config_str)
             for key in self._config:
                 if key in new_config:
@@ -354,18 +361,24 @@ class Api(TreehouseBridge):
                 logger.info("答题功能已关闭，将跳过章节检测答题")
             
             logger.info("Initializing Chaoxing API...")
-            self._chaoxing = init_chaoxing(common_config, mapped_tiku_config, config_path=None)
+            candidate = init_chaoxing(common_config, mapped_tiku_config, config_path=None)
             
             logger.info(f"Trying to login with account: {common_config['username']}")
-            _login_state = self._chaoxing.login(login_with_cookies=common_config.get("use_cookies", False))
+            _login_state = candidate.login(login_with_cookies=common_config.get("use_cookies", False))
             
             if not _login_state["status"]:
-                return {"success": False, "msg": _login_state["msg"]}
-            
+                message = redact(_login_state.get("msg") or "超星登录失败，请检查账号密码。")
+                logger.warning(f"超星登录失败：{message}")
+                return {"success": False, "msg": message,
+                        "cooldown_seconds": _login_state.get("cooldown_seconds", 0)}
+
+            self._chaoxing = candidate
             return {"success": True, "msg": "登录成功"}
         except Exception as e:
             logger.error(f"登录时发生异常: {e}")
-            return {"success": False, "msg": str(e)}
+            return {"success": False, "msg": "登录异常：" + redact(e)}
+        finally:
+            self._cx_login_lock.release()
 
     def get_courses(self):
         if not self._chaoxing:

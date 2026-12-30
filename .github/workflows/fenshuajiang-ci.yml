@@ -14,6 +14,14 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install "playwright>=1.51,<2"
+      - run: python -m playwright install chromium
+      - run: python -m unittest tests.test_frontend_login.FrontendLoginTest.test_chaoxing_password_feedback_and_cooldown_are_persistent -v
+        env:
+          TREE_RUN_FRONTEND_TESTS: '1'
   python:
     runs-on: windows-latest
     steps:
@@ -29,7 +37,7 @@ jobs:
       - run: python -m unittest tests.test_browser tests.test_core -q
         env:
           PYTHONPATH: src
-      - run: python -m unittest tests.test_progress_status tests.test_integration_guard tests.test_publication -v
+      - run: python -m unittest tests.test_progress_status tests.test_integration_guard tests.test_publication tests.test_cx_login_feedback -v
         env:
           PYTHONPATH: src
       - run: python -m playwright install chromium
@@ -42,9 +50,9 @@ jobs:
     # Explicit release commit on main is an alternative to a manually pushed tag.
     if: >-
       startsWith(github.ref, 'refs/tags/v') ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Ace 0.3.0'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Ace 0.3.1'))
     env:
-      ACE_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.3.0' }}
+      ACE_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.3.1' }}
     needs: [frontend, python]
     permissions:
       contents: write

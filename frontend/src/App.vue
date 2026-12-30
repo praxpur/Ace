@@ -439,8 +439,17 @@
               </el-tab-pane>
             </el-tabs>
 
+            <el-alert
+              v-if="cxLoginError"
+              class="cx-login-error"
+              :title="cxLoginError"
+              :description="cxCooldownRemaining > 0 ? `登录限制中，请至少等待 ${Math.floor(cxCooldownRemaining / 60)} 分 ${cxCooldownRemaining % 60} 秒，切勿反复尝试。` : '请检查提示内容；密码错误时先更正密码，不要反复登录。'"
+              type="error"
+              :closable="false"
+              show-icon
+            />
             <div class="config-actions">
-              <el-button type="primary" @click="saveConfig" :loading="saving">
+              <el-button type="primary" @click="saveConfig" :loading="saving" :disabled="cxCooldownRemaining > 0 || cxRunning">
                 保存配置并登录
               </el-button>
               <el-button @click="saveCxConfigOnly" :loading="savingOnly">仅保存配置</el-button>
@@ -1056,6 +1065,13 @@ const switchPlatform = (target: 'chaoxing' | 'treehouse') => {
 
 // ==================== 超星状态 ====================
 const saving = ref(false)
+const cxLoginError = ref('')
+const cxCooldownUntil = ref(0)
+const cxLoginClock = ref(Date.now())
+const cxCooldownRemaining = computed(() =>
+  Math.max(0, Math.ceil((cxCooldownUntil.value - cxLoginClock.value) / 1000))
+)
+let cxCooldownTimer: ReturnType<typeof setInterval> | undefined
 const savingOnly = ref(false)
 const testingApi = ref(false)
 const loadingCourses = ref(false)
@@ -1441,7 +1457,7 @@ const pyApi = async (method: string, ...args: any[]) => {
   if (window.pywebview && window.pywebview.api) {
     return await window.pywebview.api[method](...args)
   } else {
-    console.warn(`[Mock] Calling ${method}`, args)
+    console.warn(`[Mock] Calling ${method}`)
     return { success: false, msg: 'PyWebView 未就绪，正在测试模式运行' }
   }
 }
@@ -1497,15 +1513,32 @@ const saveCxConfigOnly = async () => {
 }
 
 const saveConfig = async () => {
+  if (saving.value || cxCooldownRemaining.value > 0 || cxRunning.value) return
   saving.value = true
-  const res = await pyApi('save_config_and_login', JSON.stringify(config.value))
-  saving.value = false
-  if (res.success) {
-    ElMessage.success('配置已保存并登录成功！')
-    activeIndex.value = '2'
-    fetchCourses()
-  } else {
-    ElMessage.error(res.msg || '登录失败，请检查账号密码')
+  cxLoginError.value = ''
+  try {
+    const res = await pyApi('save_config_and_login', JSON.stringify(config.value))
+    if (res?.success) {
+      cxCooldownUntil.value = 0
+      ElMessage.success('配置已保存并登录成功！')
+      activeIndex.value = '2'
+      fetchCourses()
+    } else {
+      cxLoginError.value = res?.msg || '登录失败，请检查账号密码'
+      courses.value = []
+      const seconds = Number(res?.cooldown_seconds)
+      if (Number.isFinite(seconds) && seconds > 0) {
+        cxLoginClock.value = Date.now()
+        cxCooldownUntil.value = cxLoginClock.value + seconds * 1000
+      }
+      ElMessage.error(cxLoginError.value)
+    }
+  } catch {
+    cxLoginError.value = '无法获取登录结果，请检查连接，勿重复尝试。'
+    courses.value = []
+    ElMessage.error(cxLoginError.value)
+  } finally {
+    saving.value = false
   }
 }
 
@@ -1761,6 +1794,7 @@ const pollUpdates = async () => {
 let pollTimer: any = null
 
 onMounted(() => {
+  cxCooldownTimer = setInterval(() => { cxLoginClock.value = Date.now() }, 1000)
   const initAll = () => {
     loadConfig()
     loadTreehouseDefaults()
@@ -1773,6 +1807,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  if (cxCooldownTimer) clearInterval(cxCooldownTimer)
   if (pollTimer) clearInterval(pollTimer)
   stopThLoginView()
 })

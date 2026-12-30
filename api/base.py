@@ -24,6 +24,7 @@ from api.cipher import AESCipher
 from api.config import GlobalConst as gc
 from api.cookies import save_cookies, use_cookies
 from api.privacy import register_secret
+from api.login_feedback import PasswordLoginGuard, failure_message
 from api.decode import (
     decode_course_list,
     decode_course_point,
@@ -40,6 +41,7 @@ def get_timestamp():
 class SessionManager:
     _instance = None
     _login_lock = threading.Lock()
+    _password_login_guard = PasswordLoginGuard()
 
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
@@ -77,15 +79,23 @@ class SessionManager:
             if chaoxing_instance._validate_cookie_session():
                 return True
 
+            if getattr(chaoxing_instance, "_login_failed", False):
+                return False
             logger.info("Cookie session invalid, attempting thread-safe relogin...")
             if chaoxing_instance.account and chaoxing_instance.account.username and chaoxing_instance.account.password:
-                login_result = chaoxing_instance.login(login_with_cookies=False)
+                try:
+                    login_result = chaoxing_instance.login(login_with_cookies=False)
+                except Exception:
+                    chaoxing_instance._login_failed = True
+                    logger.warning("自动重新登录异常，请手动检查登录状态。")
+                    return False
                 if login_result.get("status"):
                     cls.update_cookies()
                     logger.info("Thread-safe relogin succeeded")
                     return True
                 else:
-                    logger.warning(f"Thread-safe relogin failed: {login_result.get('msg')}")
+                    chaoxing_instance._login_failed = True
+                    logger.warning(f"自动重新登录失败，请手动检查：{login_result.get('msg')}")
             return False
 
 
@@ -412,6 +422,7 @@ def normalize_answer_text(ans) -> str:
 class Chaoxing:
     def __init__(self, account: Account = None, tiku: Tiku = None, **kwargs):
         self.account = account
+        self._login_failed = False
         self.cipher = AESCipher()
         self.tiku = tiku
         self.kwargs = kwargs
@@ -438,6 +449,11 @@ class Chaoxing:
                 logger.debug(f"获取当前登录用户名失败: {e}")
             return {"status": True, "msg": "登录成功"}
 
+        result = SessionManager._password_login_guard.perform(self._password_login_once)
+        self._login_failed = not result.get("status")
+        return result
+
+    def _password_login_once(self):
         _session = requests.Session()
         _url = "https://passport2.chaoxing.com/fanyalogin"
         _data = {
@@ -452,8 +468,15 @@ class Chaoxing:
             "independentId": 0,
         }
         logger.trace("正在尝试登录...")
-        resp = _session.post(_url, headers=gc.HEADERS, data=_data)
-        if resp and resp.json()["status"] == True:
+        try:
+            resp = _session.post(_url, headers=gc.HEADERS, data=_data, timeout=15)
+        except RequestException:
+            return {"status": False, "msg": "登录请求失败或超时，请检查网络后手动重试。"}
+        try:
+            payload = resp.json()
+        except ValueError:
+            payload = None
+        if resp.ok and isinstance(payload, dict) and payload.get("status") == True:
             save_cookies(_session)
             SessionManager.update_cookies()
             logger.info("登录成功...")
@@ -465,7 +488,7 @@ class Chaoxing:
                 logger.debug(f"获取当前登录用户名失败: {e}")
             return {"status": True, "msg": "登录成功"}
         else:
-            return {"status": False, "msg": str(resp.json()["msg2"])}
+            return failure_message(payload, resp.status_code, resp.headers.get("Retry-After"))
 
     @staticmethod
     def get_name() -> str:
