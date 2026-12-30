@@ -38,6 +38,15 @@ jobs:
           "$sdkmanager_path" --sdk_root="$sdk_root" --install "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
       - name: Compile and test preview
         run: gradle -p android :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
+      - name: Retain lint and unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ace-Android-check-reports
+          path: |
+            android/app/build/reports/lint-results-debug.*
+            android/app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
