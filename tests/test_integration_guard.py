@@ -38,3 +38,25 @@ class ReleaseConsistencyTests(unittest.TestCase):
         for field in ("FileVersion", "ProductVersion"):
             found = re.findall(rf"StringStruct\('{field}',\s*'([\d.]+)'\)", info)
             self.assertEqual(found, [VERSION + ".0"])
+
+    def test_release_publishes_exe_installer_and_checksum(self):
+        workflow = (ROOT / ".github/workflows/fenshuajiang-ci.yml").read_text(encoding="utf-8")
+        script = (ROOT / "packaging/AceInstaller.iss").read_text(encoding="utf-8-sig")
+        self.assertIn(f"Release Ace {VERSION}", workflow)
+        self.assertIn(f"'v{VERSION}'", workflow)
+        self.assertIn("Ace-$version-windows-x64-setup.exe", workflow)
+        self.assertIn("steps.package.outputs.installer }}.sha256", workflow)
+        self.assertNotIn("Compress-Archive", workflow)
+        self.assertNotIn("windows-x64.zip", workflow)
+        self.assertIn("OutputBaseFilename=Ace-{#AppVersion}-windows-x64-setup", script)
+        self.assertIn("AppVersion={#AppVersion}", script)
+        self.assertIn("Verify installer and uninstaller", workflow)
+
+    def test_installer_is_per_user_and_excludes_private_runtime_files(self):
+        script = (ROOT / "packaging/AceInstaller.iss").read_text(encoding="utf-8-sig")
+        self.assertIn("PrivilegesRequired=lowest", script)
+        self.assertIn(r"DefaultDirName={localappdata}\Programs\Ace", script)
+        self.assertIn("gui_config.json,cookies.txt,.state", script)
+        self.assertIn("skipifsilent", script)
+        self.assertNotIn("[UninstallDelete]", script)
+        self.assertIn('WorkingDir: "{app}"', script)
