@@ -2,6 +2,10 @@
 
 Ace（分刷酱）在一个桌面窗口提供超星学习通和智慧树课程任务。界面使用 Vue 3、Element Plus 和 PyWebView，配有浅色与深色主题、开发者信息和 Windows 系统托盘；两个平台的运行逻辑各自保留，账号与登录态不互通。
 
+## Android 预览版
+
+独立 Android 双平台学习客户端，详见 [Android 预览版说明](android/README.md)。与 Windows 版本独立发布。
+
 ## 使用
 
 源码运行需要 Windows、Python 3.13+、Node.js 和可用的 Edge、Chrome 或 Playwright Chromium。普通使用者可从 GitHub Releases 下载 Windows x64 EXE 安装程序。

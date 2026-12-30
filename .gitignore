@@ -192,3 +192,12 @@ AUDIT-REPORT*
 
 .test-tmp/
 install.log
+
+# Android build output, local SDK preferences, private signing material
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/app/build/
+*.jks
+*.keystore
+*.apk

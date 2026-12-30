@@ -1,0 +1,12 @@
+<resources>
+    <color name="ace_page">#121D1B</color>
+    <color name="ace_surface">#1B2925</color>
+    <color name="ace_text">#E1EBE4</color>
+    <color name="ace_secondary">#B1C2B7</color>
+    <color name="ace_primary">#70C7B0</color>
+    <color name="ace_on_primary">#142E2D</color>
+    <color name="ace_border">#37483E</color>
+    <color name="ace_selected">#264840</color>
+    <color name="ace_on_selected">#D0EBDD</color>
+    <color name="ace_error">#FFB4B5</color>
+</resources>

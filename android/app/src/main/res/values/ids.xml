@@ -1,0 +1,8 @@
+<resources>
+    <item type="id" name="platform_chaoxing"/>
+    <item type="id" name="platform_zhihui"/>
+    <item type="id" name="portal_summary"/>
+    <item type="id" name="portal_open"/>
+    <item type="id" name="status_text"/>
+    <item type="id" name="portal_webview"/>
+</resources>
